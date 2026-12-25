@@ -15,7 +15,7 @@ dependencies = ["jsonschema==4.26.0"]
 agency = "agency_delivery_orchestrator.cli:main"
 
 [dependency-groups]
-dev = ["pytest==9.1.1", "ruff==0.16.6", "Markdown==3.10.3"]
+dev = ["pytest==9.1.1", "pytest-cov==7.0.0", "ruff==0.16.6", "Markdown==3.10.3"]
 
 [tool.setuptools]
 packages = ["agency_delivery_orchestrator", "agency_delivery_orchestrator.schemas"]
@@ -27,6 +27,14 @@ package-dir = {"agency_delivery_orchestrator" = "src/agency_delivery_orchestrato
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
 
 [tool.ruff]
 target-version = "py312"
