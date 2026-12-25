@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using this metadata."
+type: software
+title: "Followlane: AI project coordination research"
+abstract: "Offline research components for studying how campaign delivery stays coordinated when inputs, deadlines or approved content change."
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/vishwanathmuthuraman/agency-delivery-orchestrator"
+authors:
+  - given-names: "Vishwanath Annamalai"
+    family-names: "Muthuraman"
+    orcid: "https://orcid.org/0009-0001-1155-8929"
+keywords:
+  - "project coordination"
+  - "human in the loop"
+  - "workflow"
+  - "approvals"
