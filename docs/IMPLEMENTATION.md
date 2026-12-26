@@ -36,11 +36,21 @@ Implemented: an in-memory pure reducer and replay from the validated initial sta
 
 Commands run: `uv run --locked ruff check src tests`, `uv run --locked ruff format --check src tests`, `uv run --locked pytest`, `python scripts/check_public_docs.py`. Observed: Ruff passed, 35 tests passed (11 new in `tests/test_replay.py`, none failed) and `scripts/check_public_docs.py` completed without error.
 
-Remaining limits: all other event kinds are rejected as unsupported, so the bundled scenarios are not fully replayed. No durable storage, file persistence or CLI command exists; "restart" is tested only as state serialization. Cost deltas, commercial decisions, artifact revisions and external actions are not implemented. Not exposed through `inspect`, which still reports `events_replayed: false`.
+Limits recorded with that revision: all other event kinds were rejected as unsupported, so the bundled scenarios are not fully replayed. No durable storage, file persistence or CLI command exists; "restart" is tested only as state serialization. Cost deltas, commercial decisions, artifact revisions and external actions are not implemented. Not exposed through `inspect`, which still reports `events_replayed: false`.
+
+## Opening events (M1/M2) — 26 December 2026
+
+Source: [reducer](../src/agency_delivery_orchestrator/replay.py), [tests](../tests/test_opening_events.py).
+
+Added `brief_approved`, `work_completed` and `approval_granted` (content and dispatch purposes). A brief must match the current scope version and is approved once. Work needs an approved scope, the owning role, the current deliverable version and completed prerequisites. An approval must come from the acting role and match the deliverable's current version and evidence. Completing work never grants approval, and content approval never authorizes dispatch. A refused event leaves the state unchanged.
+
+Commands run on Python 3.12.13, Darwin: `uv run --locked ruff format src tests`, `ruff check src tests`, `pytest -q --cov`, `scripts/check_public_docs.py`, and the test suite against a freshly installed wheel. Observed: **60 tests passed** (35 earlier plus 25 in `tests/test_opening_events.py`) with 93.72% branch-aware coverage. The first four events of `clean-delivery` replay; the fifth, a dispatch request, is rejected as unsupported.
+
+Limits: four of fourteen event kinds are supported, and no bundled scenario replays to its end. Scope and commercial approvals through `approval_granted`, deliverable status transitions, dispatch, client changes and durable storage are not implemented. Whether work was finished before its approval is not checked here; the plan places that check at dispatch. Replay is not exposed in the CLI.
 
 ## Relationship to the full plan
 
-M1–M3 have limited initial-state component evidence. There is no event replay, operational coordination loop or completed milestone. M4 and M5 remain pending.
+M1–M3 have limited component evidence, including partial event replay. There is no operational coordination loop or completed milestone. M4 and M5 remain pending.
 
 The [build plan](03-build-plan.md), [requirements](01-product-requirements.md), [evaluation](04-evaluation.md) and [definition of done](05-definition-of-done.md) remain the release criteria. Planned acceptance registers describe the wider system; partial progress does not replace their full conditions. Documentation checks validate authored artifacts separately from application CI.
 
@@ -52,7 +62,7 @@ All example records and observations are synthetic. No network integration or ex
 
 ## Next implementation steps
 
-1. Create persisted campaign/event history and an event reducer; replay missing-input, client-change and capacity cases with exact cost deltas.
+1. Persist campaign/event history and extend the reducer (four kinds exist; see above); replay missing-input, client-change and capacity cases with exact cost deltas.
 2. Implement version-bound commercial/content decisions, role checks and immutable handoff history.
 3. Add durable action reservations and mock outcome reconciliation; test duplicate dispatch, uncertain delivery and acceptance/billing separation before any live connector.
 

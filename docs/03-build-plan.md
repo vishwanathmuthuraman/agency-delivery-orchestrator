@@ -1,6 +1,6 @@
 # 03 — Public milestones
 
-Initial offline components are implemented and verified. See [component progress and actual evidence](IMPLEMENTATION.md). M1–M3 have limited initial-state component evidence. There is no event replay, operational coordination loop or completed milestone. M4 and M5 remain pending. The milestones below retain their complete acceptance boundaries.
+Initial offline components are implemented and verified. See [component progress and actual evidence](IMPLEMENTATION.md). M1–M3 have limited component evidence, including partial event replay. There is no operational coordination loop or completed milestone. M4 and M5 remain pending. The milestones below retain their complete acceptance boundaries.
 
 | Milestone | Intended result | Evidence required |
 |---|---|---|
