@@ -1,11 +1,96 @@
-"""Deterministic event reduction. Only source_revision_committed is implemented."""
+"""Deterministic event reduction for the kinds in HANDLERS; every other kind is rejected."""
 
 import copy
 
 from .common import ContractError, digest, timestamp, validate_shape
 from .core import current_approval, validate_scenario
 
-SUPPORTED_KINDS = frozenset({"source_revision_committed"})
+
+def _find(rows, key, identity, message):
+    row = next((row for row in rows if row[key] == identity), None)
+    if row is None:
+        raise ContractError(message)
+    return row
+
+
+def _require_actor(event, claimed_role):
+    if claimed_role != event["actor_role"]:
+        raise ContractError("payload role does not match event actor")
+
+
+def _brief_approved(campaign, event, role):
+    payload = event["payload"]
+    _require_actor(event, payload["approver_role"])
+    if "scope" not in role["allowed_approval_purposes"]:
+        raise ContractError("unauthorized approval role")
+    if payload["scope_version"] != campaign["scope_version"]:
+        raise ContractError("stale scope version")
+    if campaign["scope_approved"]:
+        raise ContractError("scope already approved")
+    campaign["scope_approved"] = True
+
+
+def _work_completed(campaign, event, role):
+    payload = event["payload"]
+    if not campaign["scope_approved"]:
+        raise ContractError("scope is not approved")
+    task = _find(campaign["tasks"], "task_id", payload["task_id"], "unknown task")
+    if task["owner_role"] != event["actor_role"]:
+        raise ContractError("task belongs to another role")
+    if task["deliverable_id"] != payload["deliverable_id"]:
+        raise ContractError("task does not produce this deliverable")
+    deliverable = _find(
+        campaign["deliverables"], "deliverable_id", task["deliverable_id"], "unknown deliverable"
+    )
+    if deliverable["version"] != payload["deliverable_version"]:
+        raise ContractError("stale deliverable version")
+    if task["status"] == "complete":
+        raise ContractError("task already complete")
+    status = {row["task_id"]: row["status"] for row in campaign["tasks"]}
+    if any(status[parent] != "complete" for parent in task["depends_on"]):
+        raise ContractError("incomplete task prerequisites")
+    task["status"] = "complete"
+
+
+def _approval_granted(campaign, event, role):
+    payload = event["payload"]
+    _require_actor(event, payload["approved_by_role"])
+    if payload["purpose"] not in role["allowed_approval_purposes"]:
+        raise ContractError("unauthorized approval role")
+    if payload["purpose"] not in {"content", "dispatch"}:
+        raise ContractError("unsupported approval purpose")
+    if any(row["approval_id"] == payload["approval_id"] for row in campaign["approvals"]):
+        raise ContractError("approval ID already used")
+    if timestamp(payload["approved_at"]) > timestamp(event["at"]):
+        raise ContractError("approval is dated after its event")
+    deliverable = _find(
+        campaign["deliverables"], "deliverable_id", payload["subject_id"], "unknown deliverable"
+    )
+    # Judge the new approval alone, so an older valid one cannot hide a bad binding.
+    alone = campaign | {"approvals": [payload]}
+    if not current_approval(alone, deliverable, payload["purpose"], event["at"]):
+        raise ContractError("approval does not match current content and evidence")
+    campaign["approvals"].append(copy.deepcopy(payload))
+
+
+def _source_revision_committed(campaign, event, role):
+    payload = event["payload"]
+    fact = _find(campaign["source_facts"], "fact_id", payload["fact_id"], "unknown source fact")
+    if fact["version"] != payload["expected_version"]:
+        raise ContractError("stale source revision")
+    if payload["new_version"] != fact["version"] + 1:
+        raise ContractError("source revision must advance by one")
+    fact["version"] = payload["new_version"]
+    fact["value"] = payload["new_value"]
+
+
+HANDLERS = {
+    "brief_approved": _brief_approved,
+    "work_completed": _work_completed,
+    "approval_granted": _approval_granted,
+    "source_revision_committed": _source_revision_committed,
+}
+SUPPORTED_KINDS = frozenset(HANDLERS)
 
 
 def initial_state(scenario):
@@ -40,19 +125,7 @@ def reduce_event(state, event):
         raise ContractError("events must be chronologically ordered")
 
     result = copy.deepcopy(state)
-    payload = event["payload"]
-    fact = next(
-        (row for row in result["campaign"]["source_facts"] if row["fact_id"] == payload["fact_id"]),
-        None,
-    )
-    if fact is None:
-        raise ContractError("unknown source fact")
-    if fact["version"] != payload["expected_version"]:
-        raise ContractError("stale source revision")
-    if payload["new_version"] != fact["version"] + 1:
-        raise ContractError("source revision must advance by one")
-    fact["version"] = payload["new_version"]
-    fact["value"] = payload["new_value"]
+    HANDLERS[event["kind"]](result["campaign"], event, role)
     result["applied_event_ids"].append(event["event_id"])
     result["last_event_at"] = event["at"]
     result["history_digest"] = digest({"previous": state["history_digest"], "event": event})
@@ -71,6 +144,8 @@ def summarize(state):
     campaign = state["campaign"]
     at = state["last_event_at"] or "1970-01-01T00:00:00Z"
     return {
+        "scope_approved": campaign["scope_approved"],
+        "task_status": {row["task_id"]: row["status"] for row in campaign["tasks"]},
         "fact_versions": {row["fact_id"]: row["version"] for row in campaign["source_facts"]},
         "approval_bindings": [
             {
