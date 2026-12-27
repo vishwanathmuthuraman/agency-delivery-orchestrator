@@ -46,7 +46,7 @@ Added `brief_approved`, `work_completed` and `approval_granted` (content and dis
 
 Commands run on Python 3.12.13, Darwin: `uv run --locked ruff format src tests`, `ruff check src tests`, `pytest -q --cov`, `scripts/check_public_docs.py`, and the test suite against a freshly installed wheel. Observed: **60 tests passed** (35 earlier plus 25 in `tests/test_opening_events.py`) with 93.72% branch-aware coverage. The first four events of `clean-delivery` replay; the fifth, a dispatch request, is rejected as unsupported.
 
-Limits: four of fourteen event kinds are supported, and no bundled scenario replays to its end. Scope and commercial approvals through `approval_granted`, deliverable status transitions, dispatch, client changes and durable storage are not implemented. Whether work was finished before its approval is not checked here; the plan places that check at dispatch. Replay is not exposed in the CLI.
+Limits: four of fourteen event kinds are supported, and no bundled scenario replays to its end. Scope and commercial approvals through `approval_granted`, deliverable status transitions, dispatch, client changes and durable storage are not implemented. An approval can be recorded before the brief is approved or the work is finished. Dispatch must check both before it is added. Replay is not exposed in the CLI.
 
 ## Relationship to the full plan
 
