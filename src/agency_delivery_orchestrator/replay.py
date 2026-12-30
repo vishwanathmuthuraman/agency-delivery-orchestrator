@@ -84,7 +84,29 @@ def _source_revision_committed(campaign, event, role):
     fact["value"] = payload["new_value"]
 
 
+def _client_change_received(campaign, event, role):
+    """Record a change request only; facts, costs and approvals stay untouched."""
+    payload = event["payload"]
+    fact = _find(campaign["source_facts"], "fact_id", payload["fact_id"], "unknown source fact")
+    if fact["version"] != payload["expected_fact_version"]:
+        raise ContractError("stale fact version")
+    requests = campaign.setdefault("change_requests", [])
+    if any(row["request_id"] == payload["request_id"] for row in requests):
+        raise ContractError("change request ID already used")
+    requests.append(
+        {
+            "request_id": payload["request_id"],
+            "fact_id": payload["fact_id"],
+            "base_fact_version": payload["expected_fact_version"],
+            "proposed_value": payload["new_value"],
+            "received_at": event["at"],
+            "status": "received",
+        }
+    )
+
+
 HANDLERS = {
+    "client_change_received": _client_change_received,
     "brief_approved": _brief_approved,
     "work_completed": _work_completed,
     "approval_granted": _approval_granted,
@@ -155,6 +177,7 @@ def summarize(state):
             }
             for row in campaign["deliverables"]
         ],
+        "change_requests": copy.deepcopy(campaign.get("change_requests", [])),
         "applied_event_ids": list(state["applied_event_ids"]),
         "history_digest": state["history_digest"],
         "external_write_count": 0,

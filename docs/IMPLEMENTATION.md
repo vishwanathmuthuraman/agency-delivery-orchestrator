@@ -46,7 +46,17 @@ Added `brief_approved`, `work_completed` and `approval_granted` (content and dis
 
 Commands run on Python 3.12.13, Darwin: `uv run --locked ruff format src tests`, `ruff check src tests`, `pytest -q --cov`, `scripts/check_public_docs.py`, and the test suite against a freshly installed wheel. Observed: **60 tests passed** (35 earlier plus 25 in `tests/test_opening_events.py`) with 93.72% branch-aware coverage. The first four events of `clean-delivery` replay; the fifth, a dispatch request, is rejected as unsupported.
 
-Limits: four of fourteen event kinds are supported, and no bundled scenario replays to its end. Scope and commercial approvals through `approval_granted`, deliverable status transitions, dispatch, client changes and durable storage are not implemented. An approval can be recorded before the brief is approved or the work is finished. Dispatch must check both before it is added. Replay is not exposed in the CLI.
+Limits at that date: four of fourteen event kinds were supported (five after the client change section below), and no bundled scenario replays to its end. Scope and commercial approvals through `approval_granted`, deliverable status transitions, dispatch and durable storage are not implemented. An approval can be recorded before the brief is approved or the work is finished. Dispatch must check both before it is added. Replay is not exposed in the CLI.
+
+## Client change intake (M3) — 29 December 2026
+
+Source: [reducer](../src/agency_delivery_orchestrator/replay.py), [tests](../tests/test_client_change.py).
+
+Added `client_change_received`. It records a change request (request ID, fact, base fact version, proposed value, time, status `received`) after checking the actor role, that the fact exists, that the base version is current and that the request ID is new. It does not alter the fact, costs or approvals; a later reviewed revision must do that. `summarize` now lists `change_requests`.
+
+Commands run: `uv run --locked ruff check src tests`, `uv run --locked ruff format --check src tests`, `pytest -q`, `python scripts/check_public_docs.py`. Observed: **68 tests passed** (60 earlier plus 8 in `tests/test_client_change.py`) and the documentation check passed. The first event of `client-claim-change` replays; the second, `impact_reviewed`, is rejected as unsupported.
+
+Still missing: impact review, commercial decisions, artifact revision, dispatch and later kinds; five of fourteen event kinds are supported. Overlapping open requests for one fact are not yet reconciled. No durable storage or CLI replay exists.
 
 ## Relationship to the full plan
 
@@ -62,7 +72,7 @@ All example records and observations are synthetic. No network integration or ex
 
 ## Next implementation steps
 
-1. Persist campaign/event history and extend the reducer (four kinds exist; see above); replay missing-input, client-change and capacity cases with exact cost deltas.
+1. Persist campaign/event history and extend the reducer (five kinds exist; see above); replay missing-input, client-change and capacity cases with exact cost deltas.
 2. Implement version-bound commercial/content decisions, role checks and immutable handoff history.
 3. Add durable action reservations and mock outcome reconciliation; test duplicate dispatch, uncertain delivery and acceptance/billing separation before any live connector.
 
